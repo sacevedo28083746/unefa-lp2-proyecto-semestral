@@ -1,0 +1,90 @@
+﻿openapi: 3.1.0
+info:
+  title: UNEFA TelCo/FinTech TopUp Gateway
+  version: 1.0.0
+paths:
+  /v1/topups:
+    post:
+      summary: Crea una recarga exigiendo cabecera Idempotency-Key (UUID v4)
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TopUpRequest'
+      responses:
+        '201':
+          description: Recarga creada y procesada
+        '200':
+          description: Operacion ya procesada previamente con la misma Idempotency-Key
+        '400':
+          description: Cabecera o payload mal formado
+        '409':
+          description: Conflicto de estado o idempotencia en curso
+        '422':
+          description: Violacion de invariante de dominio (E.164 o monto)
+  /v1/topups/{transaction_id}:
+    put:
+      summary: Ejecuta una recarga idempotente por naturaleza (RFC 7231)
+      parameters:
+        - name: transaction_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TopUpRequest'
+      responses:
+        '201':
+          description: Recarga creada exitosamente
+        '200':
+          description: Recarga idempotente ya existente (sin doble cobro)
+        '400':
+          description: Peticion invalida
+        '409':
+          description: Conflicto de estado
+        '422':
+          description: Violacion de invariante de dominio
+    get:
+      summary: Consulta el estado de una recarga por transaction_id
+      parameters:
+        - name: transaction_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Transaccion encontrada
+        '400':
+          description: Identificador invalido
+        '409':
+          description: Conflicto de consulta
+        '422':
+          description: Parametro no procesable
+components:
+  schemas:
+    TopUpRequest:
+      type: object
+      required: [msisdn, amount_cents, currency]
+      properties:
+        msisdn:
+          type: string
+          pattern: '^\+[1-9]\d{6,14}$'
+        amount_cents:
+          type: integer
+          minimum: 100
+        currency:
+          type: string
+          enum: [VES, USD]
